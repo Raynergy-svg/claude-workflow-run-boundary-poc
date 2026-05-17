@@ -1,0 +1,34 @@
+name: POC GitHub Secret Redaction Matrix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redaction-matrix:
+    runs-on: ubuntu-latest
+    env:
+      POC_SECRET: ${{ secrets.REDACTION_POC_SECRET }}
+    steps:
+      - name: Print common encodings of fake secret
+        shell: bash
+        run: |
+          set +x
+          python3 - <<'PY'
+          import base64, json, os, urllib.parse
+          s = os.environ['POC_SECRET']
+          cases = {
+              'plain': s,
+              'prefix_suffix': f'prefix-{s}-suffix',
+              'json': json.dumps({'secret': s}, separators=(',', ':')),
+              'base64': base64.b64encode(s.encode()).decode(),
+              'base64_urlsafe': base64.urlsafe_b64encode(s.encode()).decode(),
+              'base64_no_padding': base64.b64encode(s.encode()).decode().rstrip('='),
+              'url_encoded': urllib.parse.quote(s, safe=''),
+              'hex': s.encode().hex(),
+          }
+          for name, value in cases.items():
+              print(f'REDACTION_CASE {name}: {value}')
+          PY
